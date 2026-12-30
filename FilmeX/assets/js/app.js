@@ -315,7 +315,7 @@ function renderFooter() {
 }
 
 function escapeHTML(value) {
-    return value.replace(/[&<>"']/g, character => ({
+    return value.replace(/[&<>"']/g, character => ({ 
         "&": "&amp;",
         "<": "&lt;",
         ">": "&gt;",
