@@ -2,7 +2,7 @@
 
 ## Language Breakdown
 
-<img src="./language-breakdown.svg" alt="Full-width language breakdown bars for the projects, with a color legend and percentages." width="100%">
+<img src="./assets/language-breakdown.svg" alt="Full-width language breakdown bars for the projects, with a color legend and percentages." width="100%">
 
 Counts use nonblank lines in application source and tests, excluding dependencies, generated files, configuration, documentation, and media.
 
