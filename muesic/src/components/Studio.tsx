@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { AudioLines, ArrowLeft, ArrowRight, ChevronRight, Disc3, FolderOpen, House, Library, ListMusic, ListPlus, ListEnd, Pause, Play, Plus, RefreshCw, Search, Shuffle, Trash2, Pencil } from "lucide-react";
+import { AudioLines, ArrowLeft, ArrowRight, Disc3, FolderOpen, House, Library, ListMusic, ListPlus, ListEnd, Pause, Play, Plus, RefreshCw, Search, Shuffle, Trash2, Pencil } from "lucide-react";
 import type { LocalState, Playlist, RepeatMode, Settings, Track } from "@/lib/types";
 import { formatTime, matches, recommend } from "@/lib/music";
 import { advanceQueue, createQueue, emptyQueue, enqueue, moveQueued, playQueued, removeQueued, setQueueShuffle } from "@/lib/playback-queue";
@@ -12,6 +12,8 @@ import { PlaylistCover, TrackCover, forgetCover } from "./Cover";
 import { PlaylistEditor } from "./PlaylistEditor";
 import { PlayerBar } from "./PlayerBar";
 import { PlaybackPanel } from "./PlaybackPanel";
+import { HomeDashboard } from "./HomeDashboard";
+import { rememberId } from "@/lib/dashboard";
 import { panelIconAction, toggleQueueView } from "@/lib/panel-state";
 import type { PanelView } from "@/lib/panel-state";
 
@@ -64,7 +66,7 @@ export function Studio() {
   useEffect(() => {
     let active = true;
     void loadState().then(saved => {
-      if (active && saved) setState({ playlists: saved.playlists ?? [], settings: { ...defaults, ...saved.settings } });
+      if (active && saved) setState({ ...saved, playlists: saved.playlists ?? [], settings: { ...defaults, ...saved.settings } });
     }).catch(() => { if (active) setNotice("Lokaler Speicher ist nicht verfügbar."); })
       .finally(() => { if (active) setReady(true); });
     void refresh();
@@ -82,6 +84,13 @@ export function Studio() {
     return () => clearTimeout(timer);
   }, [notice]);
   useEffect(() => { setQuery(""); setLimit(60); }, [pathname]);
+  const viewedPlaylistId = playlist?.id;
+  useEffect(() => {
+    if (!ready || !viewedPlaylistId) return;
+    setState(s => s.recentPlaylistIds?.[0] === viewedPlaylistId ? s : {
+      ...s, recentPlaylistIds: rememberId(s.recentPlaylistIds, viewedPlaylistId),
+    });
+  }, [ready, viewedPlaylistId]);
   useEffect(() => { if (audio.current) audio.current.volume = state.settings.volume; }, [state.settings.volume]);
   useEffect(() => {
     const el = audio.current;
@@ -197,33 +206,17 @@ export function Studio() {
     </aside>
     <main className="main-area">
       <header className="topbar">
-        <div className="top-left"><div className="history-buttons"><button className="history-btn" onClick={() => router.back()} aria-label="Zurück"><ArrowLeft size={17}/></button><button className="history-btn" onClick={() => router.forward()} aria-label="Vorwärts"><ArrowRight size={17}/></button></div>
-          <div className="breadcrumb"><span>Musikstudio</span><ChevronRight size={15}/><strong>{playlist?.name ?? activeSection.label}</strong></div></div>
+        <div className="top-left"><div className="history-buttons"><button className="history-btn" onClick={() => router.back()} aria-label="Zurück" title="Zurück"><ArrowLeft size={19}/></button><button className="history-btn" onClick={() => router.forward()} aria-label="Vorwärts" title="Vorwärts"><ArrowRight size={19}/></button></div>
+          <div className="breadcrumb"><strong>{playlist?.name ?? activeSection.label}</strong></div></div>
         <div className={`status-pill ${connected ? "" : "disconnected"}`}><span/> {connected ? "Lokal verbunden" : loading ? "Verbinden …" : "Nicht verbunden"}</div>
       </header>
       <div className="content">
-        {pathname === "/" && <>
-          <section className="hero">
-            <div className="hero-grid"/><div className="hero-copy"><div className="hero-kicker"><span className="kicker-line"/> DEIN MUSIKSTUDIO</div>
-              <h1>Dein Sound.<br/>Dein Raum.</h1>
-              <p>Deine lokale Musikbibliothek, deine Playlists und alles, was du gerne hörst.</p>
-              <div className="hero-actions"><Link href="/library" className="primary-btn"><Library size={17}/> Bibliothek öffnen</Link><button className="hero-secondary" onClick={() => setEditor({})}><Plus size={17}/> Playlist erstellen</button></div>
-            </div>
-            <div className="hero-art" aria-hidden="true"><img src="/art/vinyl.svg" alt=""/><span className="art-caption">mᵫsic · STEREO / 01</span></div>
-          </section>
-          <section className="section-block"><div className="section-heading"><div><span className="eyebrow">SCHNELLZUGRIFF</span><h2>Deine Sammlungen</h2></div></div>
-            <div className="collection-grid">
-              <Link href="/library" className="collection-card"><img src="/art/collection.svg" alt=""/><span><strong>Deine Bibliothek</strong><small>{tracks.length} {tracks.length === 1 ? "Titel" : "Titel"} · Lokale Musik</small></span><ChevronRight size={19}/></Link>
-              <Link href="/playlists" className="collection-card"><img src="/art/playlists.svg" alt=""/><span><strong>Deine Playlists</strong><small>{state.playlists.length} {state.playlists.length === 1 ? "Playlist" : "Playlists"}</small></span><ChevronRight size={19}/></Link>
-            </div>
-          </section>
-          <section className="section-block recent"><div className="section-heading"><div><span className="eyebrow">BIBLIOTHEK</span><h2>Zuletzt hinzugefügt</h2></div><Link href="/library" className="text-button">Alle ansehen <ArrowRight size={16}/></Link></div>
-            {tracks.length ? <div className="album-grid">{tracks.slice(0, 10).map(t => <button className="album-card" key={t.id} onClick={() => start(tracks, t.id)}><TrackCover track={t}/><span className="album-play"><Play size={19} fill="currentColor"/></span><strong>{t.title}</strong><small>{t.artists.join(", ")}</small></button>)}</div>
-              : <EmptyLibrary loading={loading} onRefresh={refresh}/>}
-          </section>
-        </>}
+        {pathname === "/" && <HomeDashboard tracks={tracks} byId={byId} playlists={state.playlists}
+          recentTrackIds={state.recentTrackIds} recentPlaylistIds={state.recentPlaylistIds} loading={loading}
+          onStart={(list, id) => start(list, id)} onShuffle={() => { settings({ shuffle: true }); start(tracks, undefined, librarySource, true); }}
+          onCreate={() => setEditor({})} onRefresh={() => void refresh()}/>}
         {(pathname === "/library" || pathname === "/search") && <>
-          <div className="page-heading"><span className="eyebrow">LOKALES MUSIKSTUDIO</span><h1>{pathname === "/library" ? "Deine Bibliothek" : "Suche"}</h1>
+          <div className="page-heading"><span className="eyebrow">LOKALE MUSIK</span><h1>{pathname === "/library" ? "Deine Bibliothek" : "Suche"}</h1>
             <p>{pathname === "/library" ? `${tracks.length} Titel in deiner lokalen Sammlung` : "Durchsuche deine gesamte lokale Musikbibliothek."}</p></div>
           <div className="list-toolbar"><label className="search-field"><Search size={19}/><input autoFocus={pathname === "/search"} value={query} onChange={e => { setQuery(e.target.value); setLimit(60); }} placeholder="Titel, Interpret, Jahr oder Genre suchen"/></label>
             {pathname === "/library" && <button className="secondary-btn" onClick={() => void refresh()}><RefreshCw size={17}/> Aktualisieren</button>}</div>
@@ -254,7 +247,12 @@ export function Studio() {
     {panel !== "closed" && <PlaybackPanel view={panel} onIconClick={handlePanelIcon} current={current} queue={queue} tracks={byId} playlists={state.playlists} playing={playing}
       onPlay={playFromQueue} onRemove={removeFromQueue} onMove={moveInQueue}/>}
     <audio ref={audio} src={current?.src} preload="metadata" onTimeUpdate={e => setTime(e.currentTarget.currentTime)}
-      onPlay={() => setPlaying(true)} onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)}
+      onPlay={() => setPlaying(true)} onPlaying={() => {
+        setPlaying(true);
+        if (ready && currentId) setState(s => s.recentTrackIds?.[0] === currentId ? s : {
+          ...s, recentTrackIds: rememberId(s.recentTrackIds, currentId),
+        });
+      }} onPause={() => setPlaying(false)}
       onLoadedMetadata={e => { if (Number.isFinite(e.currentTarget.duration)) setDuration(e.currentTarget.duration); }}
       onEnded={() => step(1, true)} onError={() => { if (current) { setPlaying(false); setNotice("Audiodatei konnte nicht abgespielt werden."); } }}/>
     <PlayerBar track={current} playing={playing} time={time} duration={duration} volume={state.settings.volume} shuffle={state.settings.shuffle} repeat={state.settings.repeat}

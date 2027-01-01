@@ -23,4 +23,9 @@ export type Playlist = {
 
 export type RepeatMode = "off" | "all" | "one";
 export type Settings = { volume: number; shuffle: boolean; repeat: RepeatMode };
-export type LocalState = { playlists: Playlist[]; settings: Settings };
+export type LocalState = {
+  playlists: Playlist[];
+  settings: Settings;
+  recentTrackIds?: string[];
+  recentPlaylistIds?: string[];
+};
